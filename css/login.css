@@ -1,0 +1,70 @@
+/* Styles for login.php inspired by provided reference image */
+html,body {
+    height:100%;
+    margin:0;
+    font-family:Helvetica, Arial, sans-serif;
+    background:#f4e9d8; }
+
+.bg {
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background: url('/imgs/login-bg.png') no-repeat center center fixed;
+  background-size: cover;
+  position:relative;
+  overflow:hidden; }
+
+.brand {background:#fbf6ee;padding:18px;border-radius:10px;margin:-28px -32px 12px;display:flex;flex-direction:column;align-items:center}
+.paw {font-size:36px;color:#d6a179}
+.brand-text {font-weight:800;font-size:28px;margin-top:6px}
+.tagline {font-size:13px;color:#6d858a;margin-top:4px}
+h2{margin:6px 0 18px;font-size:20px;color:#111}
+
+
+/* especificos a las paginas de autenticacion (login/register) */
+body.auth-page {height:100vh;overflow:hidden}
+body.auth-page .navbar{padding:6px 0;height:56px}
+body.auth-page .nav-container{align-items:center}
+body.auth-page .logo-img{height:34px;width:auto}
+body.auth-page .logo-text{font-size:18px}
+body.auth-page .nav-buttons{display:flex;align-items:center;gap:8px}
+
+/* ajustar fondo para que no se corte debajo de la navbar */
+body.auth-page .bg{min-height:calc(100vh - 56px);background-position:center top;background-attachment:scroll}
+body.auth-page .login-card{margin:0}
+
+@media (max-width:480px){
+  body.auth-page .navbar{height:52px}
+  body.auth-page .logo-img{height:28px}
+}
+
+/* Make header visually extend across the full page and match page background */
+body.auth-page .navbar{
+    background: var(--light);
+    box-shadow: none;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+}
+body.auth-page .nav-container{padding:0 20px}
+
+/* Form: make inputs clearer and labels left-aligned above fields */
+.login-card{width:420px;background:#fff;border-radius:12px;box-shadow:0 18px 30px rgba(8, 20, 30, 0.418);padding:28px 32px;text-align:center}
+.login-card .brand{background:#fbf6ee;padding:18px;border-radius:10px;margin:-28px -32px 12px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.login-card h2{margin:6px 0 18px;font-size:20px;color:#111;text-align:center}
+.login-form{display:flex;flex-direction:column;gap:5px;width:86%;margin:0 auto}
+.input-wrap{display:block;text-align:left;margin-bottom:14px}
+.input-wrap label{display:block;text-align:left;margin:6px 0 8px;color:#6d858a;font-size:13px}
+.input-wrap input,
+.input-wrap select,
+.input-wrap textarea{width:100%;padding:14px 16px;border:1px solid #e6e6e6;border-radius:12px;font-size:15px;background:#fff;box-shadow:0 8px 20px rgba(8,20,30,0.06), 0 1px 0 rgba(0,0,0,0.03) inset;transition:box-shadow .18s ease,border-color .12s ease}
+.input-wrap input::placeholder{color:#9aaeb3}
+.input-wrap input:focus,
+.input-wrap select:focus,
+.input-wrap textarea:focus{outline:none;border-color:#f07f26;box-shadow:0 10px 30px rgba(240,127,38,0.08)}
+.input-inner{display:flex;align-items:center;gap:10px}
+.input-inner svg{flex:0 0 20px;color:#9aaeb3}
+.input-inner input{flex:1;border:none;padding: 10px;;margin:0;background:transparent}
+
+/* Keep forgot/link area centered */
+.forgot{margin-top:10px;font-size:13px;text-align:center}
+
