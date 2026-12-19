@@ -14,6 +14,21 @@ html,body {
   position:relative;
   overflow:hidden; }
 
+.bg::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:url('../imgs/login-bg.png') no-repeat center center;
+  background-size:cover;
+  opacity:.7;
+  pointer-events:none;
+}
+
+.bg > * {
+  position:relative;
+  z-index:1;
+}
+
 .brand {background:transparent;padding:18px;border-radius:10px;margin:-28px -32px 12px;display:flex;flex-direction:column;align-items:center}
 .paw {font-size:36px;color:#d6a179}
 .brand-text {font-weight:800;font-size:28px;margin-top:6px}
@@ -31,6 +46,7 @@ body.auth-page .nav-buttons{display:flex;align-items:center;gap:8px}
 
 /* ajustar fondo para que no se corte debajo de la navbar */
 body.auth-page .bg{min-height:calc(100vh - 56px);background-position:center top;background-attachment:scroll}
+body.auth-page .bg::before{background-position:center top}
 body.auth-page .login-card{margin:0}
 
 @media (max-width:480px){
