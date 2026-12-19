@@ -1,0 +1,32 @@
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    nombre VARCHAR(255) NOT NULL,
+    email VARCHAR(254) NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    role VARCHAR(32) NOT NULL DEFAULT 'admin',
+    metros_cuadrados INT NOT NULL,
+    carga_mascotas INT NOT NULL DEFAULT 0,
+    reset_token VARCHAR(255) NULL,
+    reset_expires BIGINT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_users_email (email),
+    CONSTRAINT chk_users_role CHECK (role IN ('admin', 'caregiver'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pets (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    nombre VARCHAR(255) NOT NULL,
+    especie VARCHAR(100) NOT NULL,
+    raza VARCHAR(255) NULL,
+    energia TINYINT UNSIGNED NOT NULL,
+    descripcion TEXT NULL,
+    user_id BIGINT UNSIGNED NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_pets_user_id (user_id),
+    CONSTRAINT chk_pets_energia CHECK (energia BETWEEN 1 AND 10),
+    CONSTRAINT fk_pets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

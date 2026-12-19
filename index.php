@@ -42,7 +42,7 @@
 
     <footer>
         <div class="container footer-content">
-            <p>© 2025 PetMatch Foundation. Todos los derechos reservados.</p>
+            <p>© 2026 PetMatch Foundation. Todos los derechos reservados.</p>
         </div>
     </footer>
 

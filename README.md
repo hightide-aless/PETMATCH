@@ -1,90 +1,52 @@
-# PETMATCH
+# PETMATCH — Dual-Environment PHP Web App (SQLite & AWS RDS/Redis)
 
-PETMATCH is a small PHP web application for registering, listing and managing pets available for adoption. It provides a straightforward interface for users to register and log in, and for authenticated users to create, edit and delete pet records. The project is intended as a compact example of a CRUD web app using plain PHP, basic routing, and a SQLite database.
+> Framework-free PHP application for managing temporary foster homes, caregivers, and pet assignments. Built to demonstrate clean environment parity between a zero-dependency local Docker setup (SQLite + file sessions) and cloud-ready AWS targets (MySQL on Amazon RDS + Redis shared sessions).
+
+![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4?logo=php&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Database](https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20(RDS)-4B5563)
+![Sessions](https://img.shields.io/badge/Sessions-File%20%7C%20Redis-DC382D)
+
+![PETMATCH Dashboard](docs/dashboard-demo.png)
+
+## Local vs. AWS Target Architecture
+
+| Layer | Local Development (Default) | AWS-Ready Configuration (Opt-In) |
+|---|---|---|
+| Runtime | PHP built-in server or Docker Compose (`localhost:8000`) | Containerized Apache/PHP (stateless tasks) |
+| Database | SQLite in named volume `petmatch_data` (`/var/lib/petmatch/database.sqlite`) | Amazon RDS for MySQL (`AWS_RDS_*` env vars) |
+| Schema management | Auto-initialized via `database/bootstrap.php` | Manual one-time apply of `database/schema.mysql.sql` |
+| Sessions | PHP default file handler | Shared Redis / ElastiCache via `SESSION_REDIS_*` (TLS + secret) |
+
+*Note: AWS RDS and ElastiCache support are wired in configuration and container extensions; the repository does not provision live AWS infrastructure.*
 
 ## Key Features
 
-- **User registration and authentication**: registration and login flows with session-based authentication.
-- **Pet management (CRUD)**: create, read, update and delete pet entries using simple forms.
-- **Dashboard**: a user dashboard that summarizes pets belonging to the logged-in user.
-- **Client-side and server-side validation**: basic JavaScript validations and server-side checks to protect data integrity.
+- **Admin & Caregiver Records:** Admins register caregivers and home capacity (`m²`); caregiver entries do not grant panel access.
+- **Pet Management (CRUD) & Assignment:** Create, edit, delete, and assign pets to caregivers with species, breed, and energy level (`1–10`) tracking.
+- **Environment Switching:** `config.php` selects MySQL on RDS when `AWS_RDS_HOST` is set, otherwise falls back cleanly to local SQLite.
+- **Schema Verification:** `database/check_schema.php` validates tables against whichever database backend is currently configured.
+- **Zero Build Step:** Plain HTML, CSS, and vanilla JavaScript (`validaciones.js`, `confirmaciones.js`, `raza.js`).
 
-## Technology Stack
+## Efficiency & Practical Design Notes
 
-- **PHP** (compatible with PHP 7.4+ and newer)
-- **SQLite**
-- **Plain HTML/CSS/JS** for front-end (no build step required)
-- Lightweight, dependency-free — runs on any LAMP/WAMP/MAMP stack or a local PHP built-in server.
+- **Minimal footprint:** Zero frontend build pipeline and no heavyweight PHP framework keeps container images small and cold-start overhead low.
+- **Stateless readiness:** Opt-in Redis sessions (`SESSION_REDIS_HOST`) and externalized SQLite volume paths avoid storing mutable state inside the container root or Apache document root.
+- **Explicit schema discipline:** Separating `database/schema.mysql.sql` from runtime boot avoids concurrent migration races across multiple tasks.
 
-## Installation
-
-1. Clone or copy the repository to your web root.
-2. Create a MySQL database for the project.
-3. Import the database schema: open `database/db.sql` and import it into your DB server.
-4. Copy `config.php` and set your database credentials and base URL.
-5. Ensure the web server user has write access where required (if you later add file uploads).
-
-Example commands (MySQL):
+## Quick Start (Docker Compose)
 
 ```bash
-mysql -u your_user -p your_database < database/db.sql
+docker compose up --build
+# Open http://localhost:8000
 ```
-
-To run with the PHP built-in server for local development:
-
-```bash
-php -S localhost:8000
-# then open http://localhost:8000 in your browser
-```
-
-## Configuration
-
-- `config.php`: central configuration file for DB connection and application settings. Update DB host, name, username and password here.
-
-## Database
-
-- The initial schema and sample table definitions are in [database/db.sql](database/db.sql).
-- There's a small helper in `database/check_schema.php` to validate the expected tables and fields.
 
 ## Project Structure
 
-- **`index.php`** — Public landing / pet listing page.
-- **`register.php`**, **`login.php`**, **`logout.php`** — Authentication flows.
-- **`dashboard.php`** — User dashboard with personal pet list and actions.
-- **`create_pet.php`**, **`edit_pet.php`**, **`delete_pet.php`** — Pet management endpoints.
-- **`config.php`** — Database and app configuration (update with your credentials).
-- **`includes/header.php`** — Shared header and navigation markup included across pages.
-- **`css/`** — Stylesheets (`login.css`, `styles.css`).
-- **`js/`** — Client-side scripts: `validaciones.js`, `confirmaciones.js`, `raza.js`.
-- **`database/`** — DB schema and helpers (`db.sql`, `check_schema.php`).
-- **`imgs/`** — Static images used by the app.
-
-## How It Works (high-level)
-
-- Requests land on the appropriate PHP page (e.g., `create_pet.php`) which includes `config.php` and shared UI from `includes/header.php`.
-- Authentication is session-based: after successful `login.php` the user ID is stored in `$_SESSION`, and pages check that session to allow protected actions (create/edit/delete).
-- Forms are validated both client-side (in `js/`) and server-side before database operations. SQL operations use parameterized queries where possible (review the code to enforce prepared statements if not already used).
-
-## Security Notes
-
-- Always run the application behind HTTPS in production.
-- Sanitize and validate all inputs server-side.
-- Use prepared statements / parameterized queries to prevent SQL injection.
-- Implement proper password hashing (`password_hash()` / `password_verify()` in PHP).
-- Consider adding CSRF tokens for form submissions to prevent CSRF attacks.
-
-## Development Notes
-
-- The app is intentionally minimal and uses no frameworks. This makes it easy to read and modify but also means many features (role-based access control, file uploads, image handling, extensive validation) are left intentionally simple.
-- If you plan to extend the project, consider introducing an autoloader, a lightweight router, and a template system or micro-framework.
-
-## Tests & Validation
-
-- There are no automated tests included. For local verification:
-	- Confirm the DB is imported successfully.
-	- Start a local PHP server and walk through registration, login, create/edit/delete pet flows.
-
-## Contribution
-
-- Fork the repository and open a PR with a clear description of changes.
-- Keep changes focused and include any migration steps for DB changes.
+- **index.php** — Public landing page
+- **login.php, register.php, logout.php** — Session-based admin auth
+- **dashboard.php, pets_dashboard.php** — Caregiver and pet management views
+- **create_caregiver.php, create_pet.php, edit_pet.php, delete_pet.php** — CRUD endpoints
+- **config.php** — Local SQLite vs. AWS RDS switcher
+- **database/** — bootstrap.php, schema.mysql.sql, check_schema.php
+- **includes/header.php, css/, js/, imgs/** — Shared UI and static assets

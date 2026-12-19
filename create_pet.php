@@ -15,7 +15,12 @@ $errors = [];
 $old = ['nombre'=>'','especie'=>'Perro','raza'=>'','energia'=>'5','descripcion'=>'','user_id'=>''];
 
 // lista de cuidadores para asignar
-$cuidadores = $pdo->query("SELECT * FROM users")->fetchAll(PDO::FETCH_ASSOC);
+// Admins and caregivers may offer a home; include the current assigned-pet count.
+$cuidadores = $pdo->query("SELECT users.*,
+                     (SELECT COUNT(*) FROM pets WHERE pets.user_id = users.id) AS mascotas_asignadas
+                     FROM users
+                     WHERE users.role IN ('admin', 'caregiver')
+                     ORDER BY users.nombre")->fetchAll(PDO::FETCH_ASSOC);
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $old['nombre'] = trim($_POST['nombre'] ?? '');
     $old['especie'] = $_POST['especie'] ?? 'Perro';
@@ -33,7 +38,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $assign_user_id = isset($old['user_id']) && $old['user_id'] !== '' ? (int)$old['user_id'] : null;
     if ($assign_user_id && is_numeric($old['energia']) && (int)$old['energia'] > 8) {
         // obtener metros y conteo actual de mascotas para ese cuidador
-        $stmtU = $pdo->prepare("SELECT metros_cuadrados FROM users WHERE id = ?");
+        $stmtU = $pdo->prepare("SELECT metros_cuadrados FROM users WHERE id = ? AND role IN ('admin', 'caregiver')");
         $stmtU->execute([$assign_user_id]);
         $u = $stmtU->fetch(PDO::FETCH_ASSOC);
         $stmtCount = $pdo->prepare("SELECT COUNT(*) as cnt FROM pets WHERE user_id = ?");
@@ -41,7 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $count = (int)$stmtCount->fetch(PDO::FETCH_ASSOC)['cnt'];
         if (!$u) $errors[] = 'Cuidador no encontrado para asignación.';
         else {
-            if ($count > 2) $errors[] = "REGLA: El cuidador tiene más de 2 mascotas (actualmente: {$count}). No puede recibir mascotas de alta energía.";
+            if ($count >= 2) $errors[] = "REGLA: Esta persona ya tiene {$count} mascotas. No puede recibir otra mascota de alta energía; el máximo es 2.";
             if ((int)$u['metros_cuadrados'] < $MIN_METERS_FOR_HIGH_ENERGY) $errors[] = "REGLA: Espacio insuficiente ({$u['metros_cuadrados']} m²). Se requieren al menos {$MIN_METERS_FOR_HIGH_ENERGY} m².";
         }
     }
@@ -61,7 +66,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $old['nombre'], $old['especie'], $old['raza'], (int)$old['energia'], $old['descripcion']
             ]);
         }
-        header("Location: dashboard.php");
+        header("Location: pets_dashboard.php");
         exit;
     }
 }
@@ -101,7 +106,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <option value="">-- Sin Asignar --</option>
                     <?php foreach($cuidadores as $u): ?>
                         <option value="<?= $u['id'] ?>" <?= ($old['user_id'] !== '' && $old['user_id'] == $u['id']) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($u['nombre']) ?> (<?= $u['metros_cuadrados'] ?>m², <?= $u['carga_mascotas'] ?> mascotas)
+                            <?= htmlspecialchars($u['nombre']) ?> (<?= $u['role'] === 'admin' ? 'Admin' : 'Cuidador' ?>, <?= $u['metros_cuadrados'] ?>m², <?= (int)$u['mascotas_asignadas'] ?> mascotas)
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -121,7 +126,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <textarea name="descripcion" placeholder="Descripción"><?= htmlspecialchars($old['descripcion']) ?></textarea>
             </div>
             <button type="submit" class="btn btn-primary">Guardar</button>
-            <a href="dashboard.php" class="btn btn-outline">Cancelar</a>
+            <a href="pets_dashboard.php" class="btn btn-outline">Cancelar</a>
         </form>
     </div>
     <script src="js/raza.js" defer></script>

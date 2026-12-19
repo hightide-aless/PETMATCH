@@ -10,7 +10,7 @@ session_start();
 if (!isset($_SESSION['user_id'])) { header("Location: index.php"); exit; }
 require_once 'config.php';
 
-if (!isset($_GET['id']) || !is_numeric($_GET['id'])) { header('Location: dashboard.php'); exit; }
+if (!isset($_GET['id']) || !is_numeric($_GET['id'])) { header('Location: pets_dashboard.php'); exit; }
 $id = (int) $_GET['id'];
 $error_validacion = "";
 $errors = [];
@@ -20,14 +20,19 @@ $stmt = $pdo->prepare("SELECT * FROM pets WHERE id = ?");
 $stmt->execute([$id]);
 $mascota = $stmt->fetch(PDO::FETCH_ASSOC);
 
-// Obtener lista de cuidadores para el select
-$cuidadores = $pdo->query("SELECT * FROM users")->fetchAll(PDO::FETCH_ASSOC);
+// Admins and caregivers may offer a home; include the current assigned-pet count.
+$cuidadores = $pdo->query("SELECT users.*,
+                     (SELECT COUNT(*) FROM pets WHERE pets.user_id = users.id) AS mascotas_asignadas
+                     FROM users
+                     WHERE users.role IN ('admin', 'caregiver')
+                     ORDER BY users.nombre")->fetchAll(PDO::FETCH_ASSOC);
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $nuevo_nombre = trim($_POST['nombre'] ?? '');
     $nueva_energia = $_POST['energia'] ?? '';
     $nueva_especie = $_POST['especie'] ?? $mascota['especie'];
     $nueva_raza = $_POST['raza'] ?? $mascota['raza'];
+    $nueva_descripcion = trim($_POST['descripcion'] ?? $mascota['descripcion'] ?? '');
     $id_cuidador = isset($_POST['user_id']) && $_POST['user_id'] !== '' ? (int)$_POST['user_id'] : NULL; // NULL si selecciona "Sin asignar"
 
     if ($nuevo_nombre === '') $errors[] = 'El nombre es obligatorio.';
@@ -39,7 +44,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     if ($id_cuidador && $nueva_energia > 8) {
         // obtener metros y contar mascotas actuales (excluyendo esta mascota)
-        $stmtUser = $pdo->prepare("SELECT metros_cuadrados FROM users WHERE id = ?");
+        $stmtUser = $pdo->prepare("SELECT metros_cuadrados FROM users WHERE id = ? AND role IN ('admin', 'caregiver')");
         $stmtUser->execute([$id_cuidador]);
         $cuidador = $stmtUser->fetch(PDO::FETCH_ASSOC);
 
@@ -51,9 +56,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $validacion_pasada = false;
             $errors[] = 'Cuidador no encontrado.';
         } else {
-            if ($count > 2) {
+            if ($count >= 2) {
                 $validacion_pasada = false;
-                $errors[] = "REGLA DE NEGOCIO: El cuidador ya tiene más de 2 mascotas (actualmente: {$count}). No puede recibir mascotas de alta energía.";
+                $errors[] = "REGLA DE NEGOCIO: Esta persona ya tiene {$count} mascotas. No puede recibir otra mascota de alta energía; el máximo es 2.";
             }
             if ((int)$cuidador['metros_cuadrados'] < $MIN_METERS_FOR_HIGH_ENERGY) {
                 $validacion_pasada = false;
@@ -68,8 +73,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         // store current assigned user to update carga_mascotas if needed
         $previous_user_id = $mascota['user_id'];
 
-        $update = $pdo->prepare("UPDATE pets SET nombre=?, energia=?, especie=?, raza=?, user_id=? WHERE id=?");
-        $update->execute([$nuevo_nombre, (int)$nueva_energia, $nueva_especie, $nueva_raza, $id_cuidador, $id]);
+        $update = $pdo->prepare("UPDATE pets SET nombre=?, energia=?, especie=?, raza=?, descripcion=?, user_id=? WHERE id=?");
+        $update->execute([$nuevo_nombre, (int)$nueva_energia, $nueva_especie, $nueva_raza, $nueva_descripcion, $id_cuidador, $id]);
 
         // actualizar carga_mascotas en users si existe y cambió asignación
         if ($previous_user_id != $id_cuidador) {
@@ -83,7 +88,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
         }
 
-        header("Location: dashboard.php");
+        header("Location: pets_dashboard.php");
         exit;
     } else {
         if (!empty($errors)) {
@@ -95,6 +100,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $mascota['user_id'] = $id_cuidador;
         $mascota['especie'] = $nueva_especie;
         $mascota['raza'] = $nueva_raza;
+        $mascota['descripcion'] = $nueva_descripcion;
     }
 }
 ?>
@@ -109,44 +115,49 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 </head>
 <body>
     <?php $header_extra = ''; include 'includes/header.php'; ?>
-    <div class="container form-container">
+    <div class="container form-container edit-pet-form-container">
         <h3>Editar y Asignar: <?= htmlspecialchars($mascota['nombre']) ?></h3>
         
         <?php if($error_validacion): ?>
             <div class="alert-error"><?= $error_validacion ?></div>
         <?php endif; ?>
 
-        <form method="POST">
-            <label>Nombre:</label>
-            <input type="text" name="nombre" value="<?= htmlspecialchars($mascota['nombre']) ?>" required>
-            
-            <label>Nivel de Energía (Crucial para la regla):</label>
-            <input type="number" name="energia" min="1" max="10" value="<?= htmlspecialchars($mascota['energia']) ?>" required>
-
-            <label for="especie">Especie</label>
-            <select name="especie" id="especie" class="form-control">
-                <option value="Perro" <?php echo ($mascota['especie']==='Perro') ? 'selected' : ''; ?>>Perro</option>
-                <option value="Gato" <?php echo ($mascota['especie']==='Gato') ? 'selected' : ''; ?>>Gato</option>
-            </select>
-
-            <label for="raza">Raza</label>
-            <select name="raza" id="raza" data-current="<?= htmlspecialchars($mascota['raza']) ?>" class="form-control">
-                <!-- options populated by js/raza.js -->
-            </select>
-
-            <label>Asignar Cuidador:</label>
-            <select name="user_id">
-                <option value="">-- Sin Asignar --</option>
-                <?php foreach($cuidadores as $user): ?>
-                    <option value="<?= $user['id'] ?>" <?= $mascota['user_id'] == $user['id'] ? 'selected' : '' ?>>
-                        <?= htmlspecialchars($user['nombre']) ?> 
-                        (<?= $user['metros_cuadrados'] ?>m², <?= $user['carga_mascotas'] ?> mascotas)
-                    </option>
-                <?php endforeach; ?>
-            </select>
-
+        <form method="POST" class="pet-form">
+            <div class="form-group">
+                <input type="text" name="nombre" placeholder="Nombre" value="<?= htmlspecialchars($mascota['nombre']) ?>" required>
+            </div>
+            <div class="form-group">
+                <select name="especie" id="especie">
+                    <option value="Perro" <?= $mascota['especie'] === 'Perro' ? 'selected' : '' ?>>Perro</option>
+                    <option value="Gato" <?= $mascota['especie'] === 'Gato' ? 'selected' : '' ?>>Gato</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="user_id">Asignar Cuidador (opcional):</label>
+                <select name="user_id" id="user_id">
+                    <option value="">-- Sin Asignar --</option>
+                    <?php foreach($cuidadores as $user): ?>
+                        <option value="<?= $user['id'] ?>" <?= $mascota['user_id'] == $user['id'] ? 'selected' : '' ?>>
+                            <?= htmlspecialchars($user['nombre']) ?> (<?= $user['role'] === 'admin' ? 'Admin' : 'Cuidador' ?>, <?= $user['metros_cuadrados'] ?>m², <?= (int)$user['mascotas_asignadas'] ?> mascotas)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="raza">Raza:</label>
+                <select name="raza" id="raza" data-current="<?= htmlspecialchars($mascota['raza'] ?? '') ?>">
+                    <option value="">-- Seleccionar raza --</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="energia">Nivel de Energía (1-10):</label>
+                <input type="number" id="energia" name="energia" min="1" max="10" value="<?= htmlspecialchars($mascota['energia']) ?>" required>
+            </div>
+            <div class="form-group">
+                <textarea name="descripcion" placeholder="Descripción"><?= htmlspecialchars($mascota['descripcion'] ?? '') ?></textarea>
+            </div>
             <button type="submit" class="btn btn-primary">Actualizar</button>
-            <a href="dashboard.php" class="btn btn-outline">Cancelar</a>
+            <a href="pets_dashboard.php" class="btn btn-outline">Cancelar</a>
         </form>
     </div>
     <script src="js/raza.js" defer></script>

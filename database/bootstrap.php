@@ -1,8 +1,26 @@
 <?php
-// db.php
+// bootstrap.php
 try {
-    // Conexión a SQLite (se creará el archivo database.sqlite autom.)
-    $pdo = new PDO('sqlite:database/database.sqlite');
+    $databasePath = getenv('DB_PATH');
+    if ($databasePath === false || trim($databasePath) === '') {
+        $databasePath = dirname(__DIR__, 2) . '/petmatch-data/database.sqlite';
+    }
+
+    $databaseDirectory = dirname($databasePath);
+    if (!is_dir($databaseDirectory) && !mkdir($databaseDirectory, 0775, true) && !is_dir($databaseDirectory)) {
+        throw new RuntimeException('No se pudo crear el directorio de la base de datos.');
+    }
+
+    // Preserve an existing database when moving to the external path.
+    $legacyDatabasePath = getenv('LEGACY_DB_PATH');
+    if ($legacyDatabasePath === false || trim($legacyDatabasePath) === '') {
+        $legacyDatabasePath = __DIR__ . '/database.sqlite';
+    }
+    if (!is_file($databasePath) && is_file($legacyDatabasePath) && !copy($legacyDatabasePath, $databasePath)) {
+        throw new RuntimeException('No se pudo copiar la base de datos existente.');
+    }
+
+    $pdo = new PDO('sqlite:' . $databasePath);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->exec("PRAGMA foreign_keys = ON;"); // Habilitar claves foráneas
 
@@ -14,6 +32,7 @@ try {
         nombre TEXT NOT NULL,
         email TEXT NOT NULL UNIQUE,
         password TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'admin' CHECK(role IN ('admin', 'caregiver')),
         metros_cuadrados INTEGER NOT NULL,
         carga_mascotas INTEGER DEFAULT 0,
         reset_token TEXT,
@@ -78,6 +97,9 @@ SQL
     }
     if (!table_has_column($pdo, 'users', 'reset_expires')) {
         $pdo->exec("ALTER TABLE users ADD COLUMN reset_expires INTEGER");
+    }
+    if (!table_has_column($pdo, 'users', 'role')) {
+        $pdo->exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'");
     }
     if (!table_has_column($pdo, 'users', 'created_at')) {
         $pdo->exec("ALTER TABLE users ADD COLUMN created_at DATETIME");

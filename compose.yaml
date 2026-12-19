@@ -1,0 +1,16 @@
+services:
+  web:
+    build:
+      context: .
+    ports:
+      - "8000:80"
+    environment:
+      DB_PATH: /var/lib/petmatch/database.sqlite
+      LEGACY_DB_PATH: /migration/database.sqlite
+    volumes:
+      - petmatch_data:/var/lib/petmatch
+      - ./database:/migration:ro
+    restart: unless-stopped
+
+volumes:
+  petmatch_data:

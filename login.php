@@ -10,6 +10,7 @@ session_start();
 if (isset($_SESSION['user_id'])) { header("Location: dashboard.php"); exit; }
 require_once 'config.php';
 $error = "";
+$adminExists = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn() > 0;
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $email = $_POST['email'];
@@ -19,9 +20,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $stmt->execute([$email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($user && password_verify($password, $user['password'])) {
+    if ($user && ($user['role'] ?? 'admin') === 'admin' && password_verify($password, $user['password'])) {
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['user_name'] = $user['nombre'];
+        $_SESSION['user_role'] = $user['role'] ?? 'admin';
         header("Location: dashboard.php");
         exit;
     } else {
@@ -46,27 +48,29 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <div class="brand">
                 <img src="imgs/paw-xxl.png" alt="Logo PetMatch" class="logo-img">
                 <div class="brand-text">PetMatch</div>
-                <div class="tagline">Partido de Mascotas</div>
+                <div class="tagline">Gestión de hogares temporales</div>
             </div>
             <h2>Bienvenido de nuevo</h2>
             <form method="POST" class="login-form" novalidate>
                 <div class="input-wrap">
                     <div class="input-inner">
-                        <svg width="18" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-                            <path d="M2 6.5L12 13L22 6.5" stroke="#9aaeb3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                            <rect x="2" y="4" width="20" height="14" rx="3" stroke="#e2e2e2" stroke-width="0" fill="transparent"/>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2026 Fonticons, Inc.-->
+                            <path d="M112 128C85.5 128 64 149.5 64 176C64 191.1 71.1 205.3 83.2 214.4L291.2 370.4C308.3 383.2 331.7 383.2 348.8 370.4L556.8 214.4C568.9 205.3 576 191.1 576 176C576 149.5 554.5 
+                            128 528 128L112 128zM64 260L64 448C64 483.3 92.7 512 128 512L512 512C547.3 512 576 483.3 576 448L576 260L377.6 408.8C343.5 434.4 296.5 434.4 262.4 408.8L64 260z"/>
                         </svg>
-                        <input type="email" name="email" placeholder="Correo Electrónico" required>
+                        <input type="email" id="email" name="email" placeholder="Correo Electrónico" required>
+                        <label for="email">Correo Electrónico</label>
                     </div>
                 </div>
 
                 <div class="input-wrap">
                     <div class="input-inner">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-                            <path d="M17 11V8a5 5 0 00-10 0v3" stroke="#9aaeb3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                            <rect x="3" y="11" width="18" height="10" rx="2" stroke="#e2e2e2" stroke-width="0" fill="transparent"/>
-                        </svg>
-                        <input type="password" name="password" placeholder="Contraseña" required>
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><!--!Font Awesome Free v7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free Copyright 2026 Fonticons, Inc.-->
+                            <path d="M256 160L256 224L384 224L384 160C384 124.7 355.3 96 320 96C284.7 96 256 124.7 256 160zM192 224L192 160C192 89.3 249.3 32 320 32C390.7 32 448 89.3 448 160L448 224C483.3 
+                            224 512 252.7 512 288L512 512C512 547.3 483.3 576 448 576L192 576C156.7 576 128 547.3 128 512L128 288C128 252.7 156.7 224 192 224z"/>
+                    </svg>
+                        <input type="password" id="password" name="password" placeholder="Contraseña" required>
+                        <label for="password">Contraseña</label>
                     </div>
                 </div>
 
@@ -77,7 +81,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <p style="color:#d0383a;margin-top:10px;"><?= htmlspecialchars($error) ?></p>
             <?php endif; ?>
 
-            <div style="margin-top:12px;font-size:14px;"><a href="register.php">¿No tienes cuenta? Regístrate</a></div>
+            <div style="margin-top:12px;font-size:14px;">
+                <?php if (!$adminExists): ?>
+                    <a href="register.php">Crear administrador inicial</a>
+                <?php else: ?>
+                    <span>El acceso es exclusivo para administradores.</span>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </body>

@@ -21,6 +21,6 @@ if (isset($_GET['id']) && is_numeric($_GET['id'])) {
         $stmt->execute([$id]);
     }
 }
-header("Location: dashboard.php");
+header("Location: pets_dashboard.php");
 exit();
 ?>
